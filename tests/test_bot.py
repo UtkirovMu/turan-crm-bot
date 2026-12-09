@@ -59,7 +59,8 @@ class FakeCRM:
             "debtors": {"month": "2026-12", "total": 600000, "count": 2, "list": [{"name": "Ali", "debt": 300000, "group": "G1", "phone": "+998"}, {"name": "Vali", "debt": 300000, "group": "G2", "phone": ""}]},
             "search": [{"id": 1, "name": "VALIYEV ALI", "status": "faol", "group": "G1", "teacher": "T", "phone": "+99890", "parent_phone": "", "fee": 300000, "debt": 214000, "came": 3, "lessons": 4, "avg_grade": 4.5, "last_pay": None, "telegram": True}],
             "groups": [{"id": 7, "name": "KAREYS TILI", "teacher": "T", "students": 16}],
-            "pending": {"accounts": [{"id": 50, "name": "Karimova Madina", "phone": "+998", "days": "Se, Pay, Sha", "time": "14:30", "teacher_name": "T", "matches": []}], "joins": [], "groups": [{"id": 7, "name": "KAREYS TILI"}]},
+            "pending": {"accounts": [{"id": 50, "name": "Karimova Madina", "tg_name": "Madina", "phone": "+998", "days": "Se, Pay, Sha", "time": "14:30", "teacher_name": "T", "matches": []}], "joins": [],
+                        "groups": [{"id": 7, "name": "KAREYS TILI", "students": [{"id": 70, "name": "KARIMOVA MADINA", "linked": False}, {"id": 71, "name": "ALI", "linked": True}]}]},
         }[path]
 
     def admin_post(self, path, tg_id, payload):
@@ -219,9 +220,13 @@ class BotTests(unittest.TestCase):
     def test_admin_approve(self):
         b = self.make(admins={1})
         self.cb(b, "a:pend")
-        self.assertIn("a:ap:50:7", str(self.tg.sent[-1]["markup"]))
-        self.cb(b, "a:ap:50:7")
-        self.assertEqual(self.crm.posts[-1], ("approve", {"account_id": 50, "group_id": 7}))
+        self.assertIn("a:pg:50:7", str(self.tg.sent[-1]["markup"]))
+        self.cb(b, "a:pg:50:7")
+        mk = str(self.tg.sent[-1]["markup"])
+        self.assertIn("a:ln:50:70", mk)
+        self.assertNotIn("a:ln:50:71", mk)  # allaqachon biriktirilgan
+        self.cb(b, "a:ln:50:70")
+        self.assertEqual(self.crm.posts[-1], ("approve", {"account_id": 50, "link": 70}))
 
     def test_admin_broadcast_flow(self):
         b = self.make(admins={1})

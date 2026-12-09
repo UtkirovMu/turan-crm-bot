@@ -121,6 +121,8 @@ class Admin:
               "bc": self.ask_bc, "bcgo": self.bc_go, "bcx": self.bc_cancel, "menu": lambda c, u, p: self.open({"chat": {"id": c}, "from": {"id": u}})}.get(act)
         if fn:
             return fn(chat, uid, parts)
+        if act == "pg":
+            return self.pick_student(chat, uid, int(parts[2]), int(parts[3]))
         if act in ("ap", "ln", "rj", "jy", "jn", "bcg"):
             return self.action(chat, uid, act, parts, q.get("message"))
 
@@ -196,20 +198,35 @@ class Admin:
             return self.tg.send(chat, "✨ Kutilayotgan ariza yo'q.", inline([cb_btn("⬅️ Menyu", "a:menu")]))
         groups = P["groups"]
         for a in P["accounts"][:10]:
-            rows = [[cb_btn(f"🔗 {s['name'][:28]} ({(s.get('group_name') or 'guruhsiz')[:16]})", f"a:ln:{a['id']}:{s['id']}")] for s in a.get("matches", [])[:3]]
-            rows += [[cb_btn(f"➕ {g['name'][:40]}", f"a:ap:{a['id']}:{g['id']}")] for g in groups[:12]]
+            rows = [[cb_btn(f"✅ {s['name'][:30]} ({(s.get('group_name') or 'guruhsiz')[:14]})", f"a:ln:{a['id']}:{s['id']}")] for s in a.get("matches", [])[:3]]
+            rows += [[cb_btn(f"👥 {g['name'][:34]} ({sum(1 for s in g.get('students', []) if not s.get('linked'))})", f"a:pg:{a['id']}:{g['id']}")] for g in groups[:15]]
             rows.append([cb_btn("✖️ Rad etish", f"a:rj:{a['id']}")])
             self.tg.send(chat, "\n".join(filter(None, [
-                f"🆕 <b>{e(a['name'])}</b>" + (f" · @{e(a['username'])}" if a.get("username") else ""),
+                f"🆕 <b>{e(a.get('tg_name') or a['name'])}</b> (Telegram)" + (f" · @{e(a['username'])}" if a.get("username") else ""),
                 f"📞 {e(a.get('phone') or '—')}" + (f" · {e(a['phone2'])}" if a.get("phone2") else ""),
                 f"📅 {e(a.get('days') or '—')} · {e(a.get('time') or '—')}",
                 f"👨‍🏫 {e(a['teacher_name'])}" if a.get("teacher_name") else None,
-                "🔗 Bazada shu raqamli o'quvchi bor — bog'lash mumkin" if a.get("matches") else None,
-                "\nGuruhni tanlang yoki mavjud o'quvchiga bog'lang:",
+                "✅ Telefon raqami bazadagi o'quvchiga mos keldi — bir bosishda biriktiring" if a.get("matches") else None,
+                "\nGuruhni tanlang va o'quvchini ro'yxatdan belgilang — akkaunt shu o'quvchiga biriktiriladi:",
             ])), inline(*rows))
         for j in P["joins"][:10]:
             self.tg.send(chat, f"↪️ <b>{e(j['name'])}</b> «{e(j['group_name'])}» guruhiga qo'shilmoqchi" + (f"\n📞 {e(j['phone'])}" if j.get("phone") else ""),
                          inline([cb_btn("✅ Qabul", f"a:jy:{j['id']}"), cb_btn("✖️ Rad", f"a:jn:{j['id']}")]))
+
+    def pick_student(self, chat, uid, acc_id, gid):
+        P = self._get(chat, uid, "pending")
+        if P is None:
+            return
+        a = next((x for x in P["accounts"] if x["id"] == acc_id), None)
+        g = next((x for x in P["groups"] if x["id"] == gid), None)
+        if not a or not g:
+            return self.tg.send(chat, "Ariza allaqachon ko'rib chiqilgan.")
+        free = [s for s in g.get("students", []) if not s.get("linked")]
+        rows = [[cb_btn(f"👤 {s['name'][:40]}", f"a:ln:{acc_id}:{s['id']}")] for s in free[:40]]
+        rows.append([cb_btn("➕ Ro'yxatda yo'q — yangi o'quvchi qo'shish", f"a:ap:{acc_id}:{gid}")])
+        rows.append([cb_btn("⬅️ Arizalar", "a:pend")])
+        self.tg.send(chat, f"<b>{e(g['name'])}</b>\n«{e(a.get('tg_name') or a['name'])}» qaysi o'quvchi? Tanlang:" if free else
+                     f"<b>{e(g['name'])}</b> guruhida biriktirilmagan o'quvchi yo'q.", inline(*rows))
 
     def action(self, chat, uid, act, p, msg):
         mid = (msg or {}).get("message_id")
@@ -230,12 +247,12 @@ class Admin:
             else:
                 payload["reject"] = True
             r = self._post(chat, uid, "approve", payload)
-            done = "✖️ Rad etildi" if act == "rj" else "✅ Tasdiqlandi — o'quvchiga xabar yuborildi"
+            done = {"rj": "✖️ Rad etildi", "ln": "✅ O'quvchiga biriktirildi — unga xabar yuborildi", "ap": "✅ Yangi o'quvchi sifatida qo'shildi"}[act]
         else:
             r = self._post(chat, uid, "join", {"id": int(p[2]), "reject": act == "jn"})
             done = "✖️ Rad etildi" if act == "jn" else "✅ Guruhga qo'shildi"
         if r is not None and mid:
-            old = (msg.get("text") or "").split("\nGuruhni tanlang")[0]
+            old = (msg.get("text") or "").split("\nGuruhni tanlang")[0].split("\nTanlang")[0]
             self.tg.edit(chat, mid, e(old) + f"\n\n<b>{done}</b>")
 
     def ask_bc(self, chat, uid, _):

@@ -18,7 +18,7 @@ class Config:
 
 def load() -> Config:
     token = os.environ.get("BOT_TOKEN", "").strip()
-    key = os.environ.get("BOT_API_KEY", "").strip()
+    key = os.environ.get("BOT_API_KEY", "").strip().strip("'\"").strip()
     if not token:
         raise SystemExit("BOT_TOKEN o'rnatilmagan (BotFather bergan token).")
     if len(key) < 16:
