@@ -47,11 +47,16 @@ class CRM:
         return self._req("GET", "summary", tg_id=str(tg_id))
 
     # ---- admin paneli (Telegram ID CRM Sozlamalaridagi "Bot adminlari" ro'yxatida bo'lishi kerak) ----
-    def is_admin(self, tg_id) -> bool:
+    def is_admin(self, tg_id):
+        """True / False; CRM bilan aloqa bo'lmasa None."""
         try:
             return bool(self._req("GET", "admin/check", tg_id=str(tg_id)).get("admin"))
         except CRMError:
-            return False
+            return None
+
+    def sync(self, token: str, username: str) -> dict:
+        """Bot tokenini CRM'ga yuboradi: kabinet tekshiruvi va CRM xabarlari aynan shu bot bilan ishlaydi."""
+        return self._req("POST", "sync", {"token": token, "username": username or ""})
 
     def admin_get(self, path, tg_id, **query):
         return self._req("GET", "admin/" + path, tg_id=str(tg_id), **query)

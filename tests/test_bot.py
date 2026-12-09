@@ -40,7 +40,11 @@ class FakeCRM:
         self.state, self.down, self.hellos, self.admins, self.posts = state, down, [], set(admins), []
 
     def is_admin(self, tg_id):
-        return tg_id in self.admins
+        return None if self.down else tg_id in self.admins
+
+    def sync(self, token, username):
+        self._chk()
+        return {"ok": True, "changed": False, "admins": len(self.admins)}
 
     def admin_get(self, path, tg_id, **q):
         self._chk()
@@ -235,6 +239,19 @@ class BotTests(unittest.TestCase):
         self.cb(b, "a:find")
         b.handle(msg(T.B_BAL, uid=1))
         self.assertIsNone(b.admin.peek_state(1))
+
+    def test_id_shows_diagnostics(self):
+        b = self.make(admins={1})
+        b.handle(msg("/id", uid=1))
+        t = self.tg.sent[-1]["text"]
+        self.assertIn("<code>1</code>", t)
+        self.assertIn("CRM aloqasi: ✅", t)
+        self.assertIn("Admin: ✅", t)
+
+    def test_crm_down_admin_message(self):
+        b = self.make(down=True, admins={1})
+        b.handle(msg("/admin", uid=1))
+        self.assertIn("BOT_API_KEY", self.tg.sent[-1]["text"])
 
     def test_html_is_escaped(self):
         st = dict(ACTIVE, open=[{"id": 1, "kind": "test", "title": "<script>", "group": "a&b", "end": "", "qcount": 0}])

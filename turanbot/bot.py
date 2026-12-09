@@ -4,6 +4,7 @@ import re
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
+from html import escape as e
 
 from . import texts as T
 from .admin import B_ADMIN, Admin
@@ -55,6 +56,14 @@ class Bot:
     def setup(self):
         me = self.tg.call("getMe")
         log.info("Bot: @%s", me.get("username"))
+        self.username = me.get("username", "")
+        try:
+            r = self.crm.sync(self.cfg.bot_token, self.username)
+            log.info("CRM ulandi (%s). Token %s. Bot adminlari: %s ta", self.cfg.crm_url, "yangilandi" if r.get("changed") else "mos", r.get("admins"))
+            if not r.get("admins"):
+                log.warning("CRM'da «Bot adminlari» bo'sh — botga /id yozib, ID'ni CRM Sozlamalariga qo'shing")
+        except Exception as ex:  # noqa: BLE001
+            log.error("CRM bilan bog'lanib bo'lmadi: %s — BOT_API_KEY (ikkala servisda bir xil) va CRM_URL ni tekshiring", ex)
         # webhook o'chiriladi — bot long polling bilan ishlaydi (CRM xabarlarni token orqali o'zi yuboradi)
         self.tg.call("deleteWebhook", drop_pending_updates=False)
         self.tg.call("setMyCommands", commands=[{"command": c, "description": d} for c, d in COMMANDS])
@@ -218,9 +227,21 @@ class Bot:
     def chat_id(self, m):
         cid = m["chat"]["id"]
         if m["chat"].get("type") == "private":
+            uid = m["from"]["id"]
+            try:
+                self.crm.info()
+                self.crm.summary(uid)
+                crm = "✅ ulangan"
+            except CRMError as ex:
+                crm = f"❌ {e(str(ex))} — BOT_API_KEY va CRM_URL ni tekshiring"
+            adm = self.crm.is_admin(uid)
+            adm_t = "✅ ha" if adm else ("❌ yo'q — ID'ni «Bot adminlari»ga qo'shing" if adm is False else "❓ tekshirib bo'lmadi")
+            if adm is not None:
+                self.admin._cache[uid] = (time.time(), adm)
             txt = (f"🆔 Sizning Telegram ID: <code>{cid}</code>\n\n"
-                   "• Botda admin panel ochilishi uchun — CRM → Sozlamalar → <b>«Bot adminlari»</b> maydoniga qo'shing.\n"
-                   "• Kunlik hisobot va lead xabarlari sizga kelishi uchun — <b>«Chat ID»</b> maydoniga qo'shing.")
+                   f"CRM aloqasi: {crm}\nAdmin: {adm_t}\n\n"
+                   "• Admin panel uchun — CRM → Sozlamalar → <b>«Bot adminlari»</b> maydoniga shu raqamni yozib saqlang, so'ng /admin.\n"
+                   "• Kunlik hisobot va lead xabarlari uchun — <b>«Chat ID»</b> maydoniga qo'shing.")
         else:
             txt = (f"🆔 Guruh chat ID: <code>{cid}</code>\n"
                    "CRM → Sozlamalar → «Chat ID» maydoniga qo'ysangiz, kunlik hisobot va lead xabarlari shu guruhga keladi.")

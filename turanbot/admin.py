@@ -38,6 +38,8 @@ class Admin:
         if hit and not fresh and now - hit[0] < 120:
             return hit[1]
         ok = self.crm.is_admin(uid)
+        if ok is None:  # CRM bilan aloqa yo'q — keshlamaymiz
+            return False
         self._cache[uid] = (now, ok)
         return ok
 
@@ -56,8 +58,11 @@ class Admin:
         return st if st and time.time() - st["ts"] < STATE_TTL else None
 
     def deny(self, chat):
+        if self.crm.is_admin(chat) is None:
+            return self.tg.send(chat, "⚠️ Bot CRM bilan bog'lana olmayapti, shuning uchun adminlikni tekshirib bo'lmadi.\n"
+                                      "Railway'da ikkala servisdagi <b>BOT_API_KEY</b> bir xilligini va CRM_URL to'g'riligini tekshiring. Batafsil: /id")
         self.tg.send(chat, "⛔️ Bu bo'lim faqat administratorlar uchun.\n"
-                           f"Telegram ID'ingiz: <code>{chat}</code> — uni CRM → Sozlamalar → «Bot adminlari» maydoniga qo'shishingiz mumkin.")
+                           f"Telegram ID'ingiz: <code>{chat}</code> — uni CRM → Sozlamalar → «Bot adminlari» maydoniga yozib, <b>Saqlash</b> ni bosing.")
 
     def _get(self, chat, uid, path, **q):
         try:

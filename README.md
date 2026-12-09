@@ -48,6 +48,14 @@ O'quvchi ──Telegram──> turan-crm-bot (Python, long polling)
 - Faqat Python standart kutubxonasi ishlatilgan, `pip install` kerak emas. Python 3.10+.
 - Bot ishga tushganda webhook'ni o'chiradi va **long polling** bilan ishlaydi. Shuning uchun bitta token bilan bir vaqtda faqat **bitta** bot nusxasi ishlasin.
 - Buyruqlar ro'yxatini va «Kabinet» menyu tugmasini o'zi o'rnatadi.
+- Ishga tushganda o'z tokenini CRM'ga yuboradi (`/api/bot/sync`). Shu sababli kabinetdagi Telegram tekshiruvi va CRM yuboradigan xabarlar doim aynan shu bot bilan ishlaydi — CRM Sozlamalarida tokenni qo'lda kiritish shart emas.
+
+## Muammo bo'lsa
+
+Botga `/id` yozing. Javobda Telegram ID'ingiz, CRM bilan aloqa holati va adminligingiz ko'rinadi.
+- **CRM aloqasi ❌** — Railway'da ikkala servisdagi `BOT_API_KEY` bir xil emas yoki `CRM_URL` noto'g'ri. CRM servisi yangi versiyaga deploy qilinganini ham tekshiring.
+- **Admin ❌** — ID'ni CRM → Sozlamalar → «Bot adminlari» maydoniga yozib, **Saqlash** ni bosing.
+- **Kabinetda «Kirib bo'lmadi»** — xatoning sababi ekranda yoziladi. Bot qayta ishga tushganda token CRM'ga avtomatik yuboriladi.
 
 ## Railway'ga joylash
 
