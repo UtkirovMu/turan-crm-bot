@@ -67,7 +67,7 @@ HELP = ("<b>Buyruqlar</b>\n"
         "/jadval — dars jadvalingiz\n"
         "/tolovlar — to'lovlar tarixi\n"
         "/aloqa — markaz bilan bog'lanish\n"
-        "/id — chat ID raqami (administratorlar uchun)")
+        "/id — Telegram ID raqamingiz (adminlikka qo'shish uchun)")
 
 
 def balance(s: dict) -> str:

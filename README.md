@@ -16,6 +16,26 @@ O'quvchilar uchun Telegram bot. U [turan-crm](https://github.com/UtkirovMu/turan
 
 Bir qism xabarlarni CRM botning token orqali o'zi yuboradi: yangi vazifa, test natijasi, ariza tasdiqlandi, galochka, yangiliklar. Bu bot esa o'quvchining savollariga javob beradi.
 
+## Admin panel (`/admin`)
+
+Adminlar botda **🛠 Admin panel** tugmasini ko'radi:
+
+- 📊 **Kunlik hisobot** — CRM'dagi umumiy hisobot.
+- 📈 **Statistika** — o'quvchilar, bugungi davomat, bugungi va oylik to'lovlar, qarzdorlar, leadlar, kabinetga ulanganlar.
+- ⚠️ **Qarzdorlar** — eng katta qarzlar ro'yxati (telefon va guruh bilan).
+- 🆕 **Arizalar** — Telegram orqali ro'yxatdan o'tganlar. Bitta tugma bilan guruhga qo'shiladi yoki mavjud o'quvchiga bog'lanadi, rad etiladi. Boshqa guruhga qo'shilish so'rovlari ham shu yerda.
+- 🔍 **O'quvchi qidirish** — ism yoki telefon bo'yicha: guruh, ustoz, qarz, oxirgi to'lov, davomat.
+- 📢 **Xabar yuborish** — barcha o'quvchilarga yoki bitta guruhga. Yuborishdan oldin matn va necha kishiga borishi ko'rsatiladi.
+
+**Admin qanday qo'shiladi:**
+1. Admin botga `/id` yozadi — bot uning Telegram ID raqamini beradi.
+2. CRM → Sozlamalar → **«Bot adminlari»** maydoniga shu raqamni yozing (bir nechta bo'lsa vergul bilan) va saqlang.
+3. Admin botga `/start` yoki `/admin` yozadi.
+
+Adminlik har bir amalda CRM'da qayta tekshiriladi. Ro'yxatdan o'chirilgan odam panelga kira olmaydi.
+
+Kunlik hisobot va yangi lead xabarlari CRM → Sozlamalar → **«Chat ID»** maydonidagi chatlarga keladi. U yerga shaxsiy ID yoki guruh ID'sini qo'yish mumkin: botni guruhga qo'shib, guruhda `/id` yozing.
+
 ## Qanday ishlaydi
 
 ```

@@ -6,6 +6,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 
 from . import texts as T
+from .admin import B_ADMIN, Admin
 from .config import Config
 from .crm import CRM, CRMError
 from .http import HttpError
@@ -27,10 +28,11 @@ class Bot:
         self.crm = crm or CRM(cfg.crm_url, cfg.bot_api_key)
         self.pool = ThreadPoolExecutor(max_workers=cfg.workers, thread_name_prefix="upd")
         self._stop = threading.Event()
+        self.admin = Admin(self)
         self.routes = {
             "/start": self.start, "/menu": self.start, "/kabinet": self.app, "/app": self.app,
             "/balans": self.balance, "/vazifalar": self.tasks, "/natijalar": self.results, "/jadval": self.schedule,
-            "/tolovlar": self.payments, "/aloqa": self.contact, "/help": self.help, "/yordam": self.help, "/id": self.chat_id,
+            "/tolovlar": self.payments, "/aloqa": self.contact, "/help": self.help, "/yordam": self.help, "/id": self.chat_id, "/admin": self.admin.open, B_ADMIN: self.admin.open,
             T.B_BAL: self.balance, T.B_TASKS: self.tasks, T.B_SCHED: self.schedule, T.B_PAY: self.payments, T.B_CONTACT: self.contact,
         }
 
@@ -38,9 +40,12 @@ class Bot:
     def url(self, path: str = "") -> str:
         return self.cfg.app_url + path
 
-    def main_kb(self):
-        return {"keyboard": [[webapp_btn(T.B_APP, self.url())], [{"text": T.B_BAL}, {"text": T.B_TASKS}],
-                             [{"text": T.B_SCHED}, {"text": T.B_PAY}, {"text": T.B_CONTACT}]],
+    def main_kb(self, admin=False):
+        rows = [[webapp_btn(T.B_APP, self.url())], [{"text": T.B_BAL}, {"text": T.B_TASKS}],
+                [{"text": T.B_SCHED}, {"text": T.B_PAY}, {"text": T.B_CONTACT}]]
+        if admin:
+            rows.append([{"text": B_ADMIN}])
+        return {"keyboard": rows,
                 "resize_keyboard": True, "is_persistent": True, "input_field_placeholder": "Bo'limni tanlang"}
 
     def app_kb(self, text="📚 Kabinetni ochish", path=""):
@@ -104,12 +109,18 @@ class Bot:
         cmd = text.split()[0].split("@")[0].lower() if text.startswith("/") else text
         fn = self.routes.get(cmd)
         if fn:
+            if fn not in (self.admin.open,):
+                self.admin.pop_state(m["from"]["id"])
             return fn(m)
-        self.tg.send(chat["id"], "Quyidagi menyudan tanlang 👇", self.main_kb())
+        if self.admin.text(m):
+            return
+        self.tg.send(chat["id"], "Quyidagi menyudan tanlang 👇", self.main_kb(self.admin.is_admin(m["from"]["id"])))
 
     def callback(self, q: dict):
         self.tg.answer_callback(q["id"])
         data = q.get("data") or ""
+        if data.startswith("a:"):
+            return self.admin.callback(q)
         msg = q.get("message") or {}
         fake = {"chat": msg.get("chat", {"id": q["from"]["id"]}), "from": q["from"]}
         fn = {"bal": self.balance, "tasks": self.tasks, "res": self.results, "pay": self.payments}.get(data)
@@ -145,7 +156,14 @@ class Bot:
             center = (r.get("center") or {}).get("name", "")
         except CRMError:
             center = self.crm.info().get("name", "")
-        self.tg.send(chat, T.welcome(center, u.get("first_name") or "do'stim"), self.main_kb())
+        adm = self.admin.is_admin(u["id"], fresh=True)
+        if adm:
+            try:  # adminlarga /admin buyrug'i ham ko'rinadi
+                self.tg.call("setMyCommands", commands=[{"command": c, "description": d} for c, d in COMMANDS + [("admin", "Admin panel")]],
+                             scope={"type": "chat", "chat_id": chat})
+            except HttpError:
+                pass
+        self.tg.send(chat, T.welcome(center, u.get("first_name") or "do'stim"), self.main_kb(adm))
         self.tg.send(chat, "Kabinetni shu tugma orqali oching 👇", self.app_kb())
 
     def app(self, m):
@@ -194,8 +212,16 @@ class Bot:
         self.tg.send(m["chat"]["id"], T.contact(c), inline(*rows) if rows else None)
 
     def help(self, m):
-        self.tg.send(m["chat"]["id"], T.HELP, self.main_kb())
+        adm = self.admin.is_admin(m["from"]["id"])
+        self.tg.send(m["chat"]["id"], T.HELP + ("\n\n🛠 /admin — admin panel" if adm else ""), self.main_kb(adm))
 
     def chat_id(self, m):
-        self.tg.send(m["chat"]["id"], f"Chat ID: <code>{m['chat']['id']}</code>\n"
-                     "Buni CRM → Sozlamalar → «Chat ID» maydoniga qo'ysangiz, hisobotlar shu chatga keladi.")
+        cid = m["chat"]["id"]
+        if m["chat"].get("type") == "private":
+            txt = (f"🆔 Sizning Telegram ID: <code>{cid}</code>\n\n"
+                   "• Botda admin panel ochilishi uchun — CRM → Sozlamalar → <b>«Bot adminlari»</b> maydoniga qo'shing.\n"
+                   "• Kunlik hisobot va lead xabarlari sizga kelishi uchun — <b>«Chat ID»</b> maydoniga qo'shing.")
+        else:
+            txt = (f"🆔 Guruh chat ID: <code>{cid}</code>\n"
+                   "CRM → Sozlamalar → «Chat ID» maydoniga qo'ysangiz, kunlik hisobot va lead xabarlari shu guruhga keladi.")
+        self.tg.send(cid, txt)

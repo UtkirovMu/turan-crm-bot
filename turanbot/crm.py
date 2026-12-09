@@ -46,5 +46,18 @@ class CRM:
     def summary(self, tg_id) -> dict:
         return self._req("GET", "summary", tg_id=str(tg_id))
 
+    # ---- admin paneli (Telegram ID CRM Sozlamalaridagi "Bot adminlari" ro'yxatida bo'lishi kerak) ----
+    def is_admin(self, tg_id) -> bool:
+        try:
+            return bool(self._req("GET", "admin/check", tg_id=str(tg_id)).get("admin"))
+        except CRMError:
+            return False
+
+    def admin_get(self, path, tg_id, **query):
+        return self._req("GET", "admin/" + path, tg_id=str(tg_id), **query)
+
+    def admin_post(self, path, tg_id, payload: dict):
+        return self._req("POST", "admin/" + path, {"tg_id": str(tg_id), **payload})
+
     def payments(self, tg_id) -> dict:
         return self._req("GET", "payments", tg_id=str(tg_id))

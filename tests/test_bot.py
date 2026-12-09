@@ -24,6 +24,9 @@ class FakeTG:
     def answer_callback(self, *a, **k):
         pass
 
+    def edit(self, chat_id, message_id, text, markup=None):
+        self.sent.append({"chat": chat_id, "text": text, "markup": markup, "edit": message_id})
+
 
 ACTIVE = {"known": True, "status": "faol", "name": "Valiyev Ali", "center": {"name": "Turan LC"},
           "balance": {"month": "2026-12", "debt": 214000, "advance": 0, "paid": 86000, "due": 300000},
@@ -33,8 +36,32 @@ ACTIVE = {"known": True, "status": "faol", "name": "Valiyev Ali", "center": {"na
 
 
 class FakeCRM:
-    def __init__(self, state=None, down=False):
-        self.state, self.down, self.hellos = state, down, []
+    def __init__(self, state=None, down=False, admins=()):
+        self.state, self.down, self.hellos, self.admins, self.posts = state, down, [], set(admins), []
+
+    def is_admin(self, tg_id):
+        return tg_id in self.admins
+
+    def admin_get(self, path, tg_id, **q):
+        self._chk()
+        if tg_id not in self.admins:
+            raise CRMError("admin emas")
+        return {
+            "check": {"admin": True, "center": "Turan LC", "pending": 1},
+            "report": {"text": "📊 hisobot"},
+            "stats": {"date": "2026-12-09", "students": 83, "groups": 10, "new_students": 5, "frozen": 1, "att": {"keldi": 40, "kechikdi": 2, "kelmadi": 3},
+                      "pay_today": 900000, "pay_today_count": 3, "pay_month": 3400000, "expected_month": 20000000, "debtors": 78, "debt_total": 32370999,
+                      "leads_today": 2, "leads_open": 9, "accounts": 12, "telegram": 11, "pending": 1},
+            "debtors": {"month": "2026-12", "total": 600000, "count": 2, "list": [{"name": "Ali", "debt": 300000, "group": "G1", "phone": "+998"}, {"name": "Vali", "debt": 300000, "group": "G2", "phone": ""}]},
+            "search": [{"id": 1, "name": "VALIYEV ALI", "status": "faol", "group": "G1", "teacher": "T", "phone": "+99890", "parent_phone": "", "fee": 300000, "debt": 214000, "came": 3, "lessons": 4, "avg_grade": 4.5, "last_pay": None, "telegram": True}],
+            "groups": [{"id": 7, "name": "KAREYS TILI", "teacher": "T", "students": 16}],
+            "pending": {"accounts": [{"id": 50, "name": "Karimova Madina", "phone": "+998", "days": "Se, Pay, Sha", "time": "14:30", "teacher_name": "T", "matches": []}], "joins": [], "groups": [{"id": 7, "name": "KAREYS TILI"}]},
+        }[path]
+
+    def admin_post(self, path, tg_id, payload):
+        self._chk()
+        self.posts.append((path, payload))
+        return {"ok": True, "count": 11}
 
     def _chk(self):
         if self.down:
@@ -66,8 +93,8 @@ CFG = Config(bot_token="1:x", crm_url="https://crm.turan.com.uz", bot_api_key="k
 
 
 class BotTests(unittest.TestCase):
-    def make(self, state=ACTIVE, down=False):
-        self.tg, self.crm = FakeTG(), FakeCRM(state, down)
+    def make(self, state=ACTIVE, down=False, admins=()):
+        self.tg, self.crm = FakeTG(), FakeCRM(state, down, admins)
         return Bot(CFG, self.tg, self.crm)
 
     def test_setup_registers_commands_and_menu_button(self):
@@ -151,6 +178,63 @@ class BotTests(unittest.TestCase):
         b = self.make()
         b.handle({"update_id": 2, "callback_query": {"id": "c1", "data": "res", "from": {"id": 777001}, "message": {"chat": {"id": 777001}}}})
         self.assertIn("Present Simple", self.tg.sent[-1]["text"])
+
+    # ---------- admin paneli ----------
+    def cb(self, b, data, uid=1):
+        b.handle({"update_id": 3, "callback_query": {"id": "x", "data": data, "from": {"id": uid}, "message": {"message_id": 9, "text": "🆕 Karimova Madina\nGuruhni tanlang", "chat": {"id": uid}}}})
+
+    def test_admin_denied_for_students(self):
+        b = self.make()
+        b.handle(msg("/admin"))
+        self.assertIn("faqat administratorlar", self.tg.sent[-1]["text"])
+        self.cb(b, "a:rep", uid=777001)
+        self.assertIn("faqat administratorlar", self.tg.sent[-1]["text"])
+
+    def test_admin_menu_and_keyboard(self):
+        b = self.make(admins={1})
+        b.handle(msg("/start", uid=1))
+        self.assertIn("Admin panel", str(self.tg.sent[0]["markup"]))
+        b.handle(msg("🛠 Admin panel", uid=1))
+        self.assertIn("Arizalar (1)", str(self.tg.sent[-1]["markup"]))
+
+    def test_admin_stats_report_debtors(self):
+        b = self.make(admins={1})
+        self.cb(b, "a:st")
+        self.assertIn("93%", self.tg.sent[-1]["text"])
+        self.cb(b, "a:rep")
+        self.assertEqual(self.tg.sent[-1]["text"], "📊 hisobot")
+        self.cb(b, "a:debt")
+        self.assertIn("600 000", self.tg.sent[-1]["text"])
+
+    def test_admin_search_flow(self):
+        b = self.make(admins={1})
+        self.cb(b, "a:find")
+        b.handle(msg("valiyev", uid=1))
+        self.assertIn("214 000", self.tg.sent[-2]["text"])
+
+    def test_admin_approve(self):
+        b = self.make(admins={1})
+        self.cb(b, "a:pend")
+        self.assertIn("a:ap:50:7", str(self.tg.sent[-1]["markup"]))
+        self.cb(b, "a:ap:50:7")
+        self.assertEqual(self.crm.posts[-1], ("approve", {"account_id": 50, "group_id": 7}))
+
+    def test_admin_broadcast_flow(self):
+        b = self.make(admins={1})
+        self.cb(b, "a:bc")
+        self.cb(b, "a:bcg:7")
+        b.handle(msg("Ertaga dars yo'q", uid=1))
+        self.assertIn("KAREYS TILI", self.tg.sent[-1]["text"])
+        self.cb(b, "a:bcgo")
+        self.assertEqual(self.crm.posts[-1][0], "broadcast")
+        self.assertEqual(self.crm.posts[-1][1]["group_id"], 7)
+        self.assertNotIn("dry", self.crm.posts[-1][1])
+
+    def test_menu_button_cancels_admin_state(self):
+        b = self.make(admins={1})
+        self.cb(b, "a:find")
+        b.handle(msg(T.B_BAL, uid=1))
+        self.assertIsNone(b.admin.peek_state(1))
 
     def test_html_is_escaped(self):
         st = dict(ACTIVE, open=[{"id": 1, "kind": "test", "title": "<script>", "group": "a&b", "end": "", "qcount": 0}])
