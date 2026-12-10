@@ -258,6 +258,12 @@ class BotTests(unittest.TestCase):
         b.handle(msg("/admin", uid=1))
         self.assertIn("BOT_API_KEY", self.tg.sent[-1]["text"])
 
+    def test_blocked(self):
+        b = self.make(state={"known": True, "status": "bloklangan", "block": {"reasons": ["muzlatilgan"]}})
+        b.handle(msg("/balans"))
+        self.assertIn("yopilgan", self.tg.sent[-1]["text"])
+        self.assertIn("muzlatilgan", self.tg.sent[-1]["text"])
+
     def test_html_is_escaped(self):
         st = dict(ACTIVE, open=[{"id": 1, "kind": "test", "title": "<script>", "group": "a&b", "end": "", "qcount": 0}])
         self.assertIn("&lt;script&gt;", T.tasks(st))

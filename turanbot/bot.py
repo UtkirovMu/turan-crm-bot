@@ -151,6 +151,10 @@ class Bot:
         if s["status"] == "kutilmoqda":
             self.tg.send(chat, T.PENDING, self.app_kb("📚 Kabinet"))
             return None
+        if s["status"] == "bloklangan":
+            why = "\n".join(f"• {e(x)}" for x in (s.get("block") or {}).get("reasons", []))
+            self.tg.send(chat, "🔒 <b>Kabinetingiz vaqtincha yopilgan.</b>" + (f"\n{why}" if why else "") + "\n\nSavollar bo'yicha markaz bilan bog'laning: /aloqa")
+            return None
         if s["status"] == "rad":
             self.tg.send(chat, T.REJECTED, self.app_kb("📚 Arizani yangilash"))
             return None
